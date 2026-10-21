@@ -1,0 +1,79 @@
+/* AIRWAVE AI - near-black studio design system */
+
+:root {
+  --bg-primary: #08090B;
+  --bg-surface: #101216;
+  --bg-surface-elevated: #181B20;
+  --bg-surface-hover: #22262D;
+  --text-primary: #F5F3EE;
+  --text-secondary: #A4A8AF;
+  --text-muted: #777D86;
+  --accent-lime: #B7FF5A;
+  --accent-cyan: var(--accent-lime);
+  --accent-cyan-glow: rgba(183, 255, 90, 0.2);
+  --accent-violet: #A78BFA;
+  --accent-violet-glow: rgba(167, 139, 250, 0.2);
+  --accent-magenta: #F472B6;
+  --accent-magenta-glow: rgba(244, 114, 182, 0.2);
+  --accent-amber: #EAB308;
+  --border-subtle: #30343B;
+  --border-focus: var(--accent-lime);
+  --btn-primary-bg: var(--accent-lime);
+  --btn-primary-hover: #C8FF7E;
+
+  /* Legacy aliases retained for existing studio components. */
+  --color-light-green: var(--accent-lime);
+  --color-primary-green: var(--accent-lime);
+  --color-deep-teal: #30343B;
+  --color-dark-bg: var(--bg-primary);
+
+  --font-display: "Bebas Neue", Impact, "Arial Narrow", sans-serif;
+  --font-sans: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+
+  --shadow-glow-cyan: 0 0 16px rgba(183, 255, 90, 0.2);
+  --shadow-glow-violet: 0 0 16px rgba(167, 139, 250, 0.2);
+  --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  height: 100vh;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #3A3F47;
+  border-radius: var(--radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #555C66;
+}

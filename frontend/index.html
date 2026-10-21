@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AIRWAVE AI — The Future of Touchless Music Creation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800&family=Bebas+Neue&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/studio.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/static/js/vendor/three.module.js",
+        "three/addons/": "/static/js/vendor/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header class="top-nav">
+    <div class="brand" onclick="switchView('view-welcome')">
+      <div class="brand-logo">A</div>
+      <div class="brand-text">AIRWAVE <span>AI</span></div>
+    </div>
+
+    <nav class="nav-links">
+      <button class="nav-item active" data-view="view-welcome">Welcome</button>
+      <button class="nav-item" data-view="view-studio">Live Studio</button>
+      <button class="nav-item" data-view="view-piano">Air Piano</button>
+      <button class="nav-item" data-view="view-theremin">Theremin</button>
+      <button class="nav-item" data-view="view-copilot">AI Copilot</button>
+      <button class="nav-item" data-view="view-motionscore">MotionScore AI</button>
+      <button class="nav-item" data-view="view-recordings">Recordings</button>
+      <button class="nav-item" data-view="view-calibration">Calibration</button>
+      <button class="nav-item" data-view="view-settings">Settings</button>
+      <button class="nav-item" data-view="view-diagnostics">VisionLab</button>
+    </nav>
+
+    <div class="nav-status">
+      <a href="/api/download/zip" download="airwave-ai-studio.zip" class="btn btn-secondary btn-sm" style="font-size: 11px; padding: 4px 10px; text-decoration: none; display: flex; align-items: center; gap: 4px;" title="Download complete project ZIP"><span>&#128190;</span> Download ZIP</a>
+      <div class="status-badge">
+        <div id="connection-status-dot" class="status-dot"></div>
+        <span id="connection-status-text">INITIALIZING</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Viewport Container -->
+  <main class="studio-container">
+
+    <!-- 1. Welcome and Setup View -->
+    <section id="view-welcome" class="view-section active">
+      <div class="hero-composition">
+        <div class="hero-kicker"><span class="hero-kicker-mark"></span> TOUCHLESS MUSIC STUDIO</div>
+        <h1 class="hero-headline" aria-label="Make music in mid-air">
+          <span>MAKE MUSIC</span>
+          <span>IN MID-AIR</span>
+        </h1>
+
+        <!-- Keep the canvas mounting IDs stable for hero_character.js. -->
+        <div id="penguin-hero-slot" class="penguin-hero-slot">
+          <div id="penguin-hero-wrapper" class="penguin-hero-wrapper">
+            <canvas id="penguin-canvas"></canvas>
+            <div id="penguin-loading" class="penguin-loading-indicator">
+              <div class="penguin-spinner"></div>
+              <span>Loading 3D Character...</span>
+            </div>
+          </div>
+        </div>
+        <div class="hero-copy">
+          <p>Play piano, shape sound and explore motion.</p>
+        </div>
+        <button id="btn-launch-studio" class="btn btn-primary hero-launch">
+          <span>Enter Live Studio</span><span aria-hidden="true">↗</span>
+        </button>
+        <div class="hero-index" aria-hidden="true">01 <span>/</span> 10</div>
+      </div>
+    </section>
+
+    <!-- 2. Live Performance Studio (Master View) -->
+    <section id="view-studio" class="view-section">
+      <div class="studio-grid">
+        <!-- Left Column: Camera Viewport & Active Instrument -->
+        <div style="display: flex; flex-direction: column; gap: 20px;">
+          <div class="camera-card">
+            <img class="camera-feed-img camera-img" src="/video_feed" alt="Live Camera Feed">
+            <div class="camera-hud">
+              <div class="hud-pill"><span class="hud-fps">30 FPS</span> | <span class="hud-latency">12 ms</span></div>
+              <div style="display: flex; gap: 6px; pointer-events: auto;">
+                <button class="btn btn-secondary btn-sm" style="padding: 3px 8px; font-size: 11px;" onclick="reloadCameraStream()" title="Reload server camera stream">&#8635; Reload</button>
+                <button class="btn btn-secondary btn-sm" style="padding: 3px 8px; font-size: 11px;" onclick="startLocalBrowserWebcam()" title="Use direct browser webcam">&#128247; Browser Webcam</button>
+                <button class="btn btn-secondary btn-sm" style="padding: 3px 8px; font-size: 11px;" onclick="switchToServerStream()" title="Use server OpenCV camera">&#128421; Server Stream</button>
+              </div>
+              <div class="hud-pill">NOTE: <span class="hud-active-note" style="color: #fff; font-weight: 700;">--</span> (<span class="hud-active-freq">-- Hz</span>)</div>
+            </div>
+            <div class="gesture-hud">
+              <div class="gesture-icon">&#9995;</div>
+              <div>
+                <div class="gesture-name hud-gesture-name">Neutral</div>
+                <div style="font-size: 11px; color: var(--text-secondary);">Confidence: <span class="hud-gesture-conf">0%</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Instrument Interactive Surface -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title" id="studio-surface-title">Virtual Air Piano (25-Key Expressive Surface)</div>
+              <div style="display: flex; gap: 8px;">
+                <button class="btn btn-secondary btn-sm btn-mode-toggle active" data-mode="piano" onclick="setInstrumentMode('piano')">Piano Mode</button>
+                <button class="btn btn-secondary btn-sm btn-mode-toggle" data-mode="theremin" onclick="setInstrumentMode('theremin')">Theremin Mode</button>
+              </div>
+            </div>
+            <!-- Piano Keyboard Surface -->
+            <div id="studio-piano-container" class="piano-keyboard-container">
+              <div class="piano-keys"></div>
+            </div>
+            <!-- Theremin Ribbon Surface -->
+            <div id="studio-theremin-container" class="theremin-canvas-container" style="display: none; height: 180px;">
+              <canvas class="theremin-canvas" width="600" height="180"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Quick Studio Controls, MotionScore & Recording -->
+        <div style="display: flex; flex-direction: column; gap: 20px;">
+          <!-- Recording & Master Audio -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Studio Master Controls</div>
+              <button id="btn-toggle-rec" class="btn btn-secondary btn-sm">START RECORDING</button>
+            </div>
+            <div style="margin-bottom: 12px;">
+              <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">Master Volume</div>
+              <input type="range" id="slider-master-volume" min="0" max="1" step="0.01" value="0.75">
+            </div>
+            <div>
+              <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">Filter Cutoff (Hz)</div>
+              <input type="range" id="slider-filter-cutoff" min="200" max="16000" step="50" value="8000">
+            </div>
+          </div>
+
+          <!-- MotionScore Telemetry Widget -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">MotionScore AI Kinetics</div>
+              <span class="badge badge-cyan">Realtime DSP</span>
+            </div>
+            <div class="metric-row">
+              <span class="metric-label">Kinetic Speed</span>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <div class="metric-bar-bg"><div id="bar-motion-speed" class="metric-bar-fill"></div></div>
+                <span id="text-motion-speed" style="font-family: monospace; font-size: 12px; width: 35px;">0.0</span>
+              </div>
+            </div>
+            <div class="metric-row">
+              <span class="metric-label">Motion Smoothness</span>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <div class="metric-bar-bg"><div id="bar-motion-smoothness" class="metric-bar-fill"></div></div>
+                <span id="text-motion-smoothness" style="font-family: monospace; font-size: 12px; width: 35px;">100%</span>
+              </div>
+            </div>
+            <div class="metric-row">
+              <span class="metric-label">Kinetic Acceleration</span>
+              <span id="text-motion-accel" style="font-family: monospace; font-size: 12px;">0.0</span>
+            </div>
+            <div class="metric-row">
+              <span class="metric-label">Jerk Metric</span>
+              <span id="text-motion-jerk" style="font-family: monospace; font-size: 12px;">0.0</span>
+            </div>
+          </div>
+
+          <!-- Gesture Quick Reference -->
+          <div class="card">
+            <div class="card-header"><div class="card-title">Active Gesture Shortcuts</div></div>
+            <div style="font-size: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; color: var(--text-secondary);">
+              <div><strong style="color: #fff;">Open Palm:</strong> Sustain / Hold</div>
+              <div><strong style="color: #fff;">Closed Fist:</strong> Instant Mute</div>
+              <div><strong style="color: #fff;">Two Fingers:</strong> Octave Shift</div>
+              <div><strong style="color: #fff;">Pinch:</strong> Select / Trigger</div>
+              <div><strong style="color: #fff;">Hand Rotation:</strong> Cutoff Sweep</div>
+              <div><strong style="color: #fff;">Finger Spread:</strong> Vibrato Depth</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Air Piano (Focused View) -->
+    <section id="view-piano" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Air Piano Studio</div>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <span style="font-size: 13px; color: var(--text-secondary);">Keyboard Fallback: A - L keys</span>
+            <span class="badge badge-cyan">Multi-Octave Polyphonic</span>
+          </div>
+        </div>
+        <div class="camera-card" style="height: 320px; aspect-ratio: auto; margin-bottom: 20px;">
+          <img class="camera-feed-img camera-img" src="/video_feed" alt="Camera">
+          <div class="camera-hud">
+            <div class="hud-pill">PIANO ACTIVE | <span class="hud-active-note">--</span></div>
+            <div class="hud-pill hud-fps">30 FPS</div>
+          </div>
+        </div>
+        <div class="piano-keyboard-container" style="height: 220px;">
+          <div class="piano-keys"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Gesture Theremin (Focused View) -->
+    <section id="view-theremin" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Gesture Theremin (Continuous Pitch Surface)</div>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <div style="display: flex; gap: 4px;">
+              <button class="btn btn-secondary btn-sm" onclick="setThereminWaveform('sine', this)">Sine</button>
+              <button class="btn btn-secondary btn-sm" onclick="setThereminWaveform('triangle', this)">Tri</button>
+              <button class="btn btn-secondary btn-sm" onclick="setThereminWaveform('sawtooth', this)">Saw</button>
+              <button class="btn btn-secondary btn-sm" onclick="setThereminWaveform('square', this)">Sqr</button>
+            </div>
+            <div class="hud-pill">FREQ: <span class="hud-theremin-freq">440 Hz</span> | AMP: <span class="hud-theremin-amp">0%</span></div>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+          <div class="camera-card" style="aspect-ratio: auto; height: 260px;">
+            <img class="camera-feed-img camera-img" src="/video_feed" alt="Camera">
+            <div class="camera-hud">
+              <div class="hud-pill">THEREMIN CAMERA</div>
+              <div class="hud-pill hud-gesture-name">Neutral</div>
+            </div>
+          </div>
+          <div class="theremin-canvas-container">
+            <canvas class="theremin-canvas" width="600" height="260"></canvas>
+          </div>
+        </div>
+        <div style="font-size: 12px; color: var(--text-secondary); display: flex; justify-content: space-between;">
+          <span>Horizontal Axis: Continuous Pitch Sweep (110 Hz - 1800 Hz)</span>
+          <span>Vertical Axis: Volume Amplitude & Expression</span>
+          <span>Lower Hand Below Deadzone: Mute</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. AI Music Copilot View -->
+    <section id="view-copilot" class="view-section">
+      <div class="card" style="max-width: 900px; margin: 0 auto; width: 100%;">
+        <div class="card-header">
+          <div class="card-title">AI Music Copilot (Theory Pairing & Sound Design)</div>
+          <span class="badge badge-violet">Claude API & Local Engine</span>
+        </div>
+        <div class="chat-window">
+          <div id="copilot-messages" class="chat-messages">
+            <div class="chat-bubble assistant">
+              <div class="chat-bubble-title">Welcome to AIRWAVE AI Copilot</div>
+              <p>I am your studio AI pairing assistant. Ask me to suggest chord progressions, create soundscapes, recommend scales, or design expressive gesture mappings.</p>
+            </div>
+          </div>
+          <div class="prompt-chips">
+            <div class="chip copilot-chip" data-prompt="Create a relaxing ambient sound.">Relaxing Ambient</div>
+            <div class="chip copilot-chip" data-prompt="Use a C major pentatonic scale.">C Major Pentatonic</div>
+            <div class="chip copilot-chip" data-prompt="Make the theremin sound darker and more mysterious.">Dark Mysterious Theremin</div>
+            <div class="chip copilot-chip" data-prompt="Suggest a melody in A minor.">A Minor Melody</div>
+            <div class="chip copilot-chip" data-prompt="Help me practice simple melodies.">Beginner Practice</div>
+          </div>
+          <div class="chat-input-bar">
+            <input type="text" id="copilot-input" placeholder="Type a musical request or select a preset chip above...">
+            <button id="btn-send-copilot" class="btn btn-primary">Ask Copilot</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. MotionScore AI View -->
+    <section id="view-motionscore" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">MotionScore AI — Kinetic Presets</div>
+          <span class="badge badge-cyan">Kinetic To Sonic Translation</span>
+        </div>
+        <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 20px;">
+          MotionScore AI maps the physical speed, smoothness, acceleration, and separation of your hands into audio parameters.
+        </p>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
+          <div class="card" style="background: var(--bg-surface-elevated);">
+            <div style="font-weight: 700; color: var(--accent-cyan); margin-bottom: 4px;">1. Ambient Flow</div>
+            <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Gentle movement extends reverb tails; finger spread opens filter sweeps.</div>
+            <button class="btn btn-secondary btn-sm" onclick="setMotionScorePreset('ambient_flow')">Select Preset</button>
+          </div>
+          <div class="card" style="background: var(--bg-surface-elevated);">
+            <div style="font-weight: 700; color: #fff; margin-bottom: 4px;">2. Classical Air Piano</div>
+            <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Downward velocity drives velocity dynamics; vertical position shifts register.</div>
+            <button class="btn btn-secondary btn-sm" onclick="setMotionScorePreset('classical_air_piano')">Select Preset</button>
+          </div>
+          <div class="card" style="background: var(--bg-surface-elevated);">
+            <div style="font-weight: 700; color: var(--accent-magenta); margin-bottom: 4px;">3. Synthwave Motion</div>
+            <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Rapid movement drives arpeggiator rates; hand rotation detunes pitch.</div>
+            <button class="btn btn-secondary btn-sm" onclick="setMotionScorePreset('synthwave_motion')">Select Preset</button>
+          </div>
+          <div class="card" style="background: var(--bg-surface-elevated);">
+            <div style="font-weight: 700; color: var(--accent-violet); margin-bottom: 4px;">4. Meditation Theremin</div>
+            <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Pure sine portamento; hand distance modulates binaural beat offset.</div>
+            <button class="btn btn-secondary btn-sm" onclick="setMotionScorePreset('meditation_theremin')">Select Preset</button>
+          </div>
+          <div class="card" style="background: var(--bg-surface-elevated);">
+            <div style="font-weight: 700; color: var(--accent-amber); margin-bottom: 4px;">5. Experimental Sound Lab</div>
+            <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">High jerk triggers ring modulation bursts; spread freezes spectral grains.</div>
+            <button class="btn btn-secondary btn-sm" onclick="setMotionScorePreset('experimental_sound_lab')">Select Preset</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Recordings and Piano Roll View -->
+    <section id="view-recordings" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Saved Performance Recordings</div>
+          <button class="btn btn-secondary btn-sm" onclick="loadRecordingsList()">Refresh List</button>
+        </div>
+        <div id="recordings-list" style="margin-top: 12px;"></div>
+      </div>
+    </section>
+
+    <!-- 8. Camera Calibration View -->
+    <section id="view-calibration" class="view-section">
+      <div class="card" style="max-width: 800px; margin: 0 auto; width: 100%;">
+        <div class="card-header">
+          <div class="card-title">Camera & Interaction Zone Calibration</div>
+          <button id="btn-save-calib" class="btn btn-primary btn-sm">Save Calibration</button>
+        </div>
+        <div class="camera-card" style="height: 320px; aspect-ratio: auto; margin-bottom: 20px;">
+          <img class="camera-feed-img camera-img" src="/video_feed" alt="Camera">
+          <div class="camera-hud">
+            <div class="hud-pill">CALIBRATION PREVIEW</div>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+          <div>
+            <label style="font-size: 12px; color: var(--text-secondary);">Left Bound (X Min)</label>
+            <input type="range" id="slider-calib-xmin" min="0.0" max="0.45" step="0.01" value="0.1">
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-secondary);">Right Bound (X Max)</label>
+            <input type="range" id="slider-calib-xmax" min="0.55" max="1.0" step="0.01" value="0.9">
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-secondary);">Top Bound (Y Min)</label>
+            <input type="range" id="slider-calib-ymin" min="0.0" max="0.45" step="0.01" value="0.15">
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-secondary);">Bottom Bound (Y Max)</label>
+            <input type="range" id="slider-calib-ymax" min="0.55" max="1.0" step="0.01" value="0.85">
+          </div>
+        </div>
+        <div style="margin-top: 14px;">
+          <label style="font-size: 12px; color: var(--text-secondary);">Motion Sensitivity</label>
+          <input type="range" id="slider-calib-sens" min="0.5" max="2.0" step="0.05" value="1.0">
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. Settings and Gesture Mapping View -->
+    <section id="view-settings" class="view-section">
+      <div class="card" style="max-width: 800px; margin: 0 auto; width: 100%;">
+        <div class="card-header">
+          <div class="card-title">Settings & Gesture Action Bindings</div>
+        </div>
+        <table class="matrix-table" style="margin-bottom: 24px;">
+          <thead>
+            <tr><th>Gesture</th><th>Air Piano Action</th><th>Theremin Action</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Open Palm</td><td>Sustain Toggle</td><td>Sustain Drone</td></tr>
+            <tr><td>Closed Fist</td><td>Mute All Voices</td><td>Mute Theremin</td></tr>
+            <tr><td>Two Fingers</td><td>Octave Shift (+1)</td><td>Cycle Waveform</td></tr>
+            <tr><td>Pinch</td><td>Play Chord Triad</td><td>Toggle Quantize</td></tr>
+            <tr><td>Hand Rotation</td><td>Filter Cutoff Sweep</td><td>Filter Resonance</td></tr>
+            <tr><td>Finger Spread</td><td>Vibrato Modulation</td><td>Vibrato Intensity</td></tr>
+            <tr><td>Index Pointing</td><td>Single Key Trigger</td><td>Continuous Pitch</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 10. VisionLab Research & Diagnostics View -->
+    <section id="view-diagnostics" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">VisionLab — Research & Evaluation Dashboard</div>
+          <button id="btn-run-eval" class="btn btn-primary btn-sm" onclick="runVisionLabEvaluation()">Run Quantitative Evaluation</button>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px;">
+          <div class="card" style="background: var(--bg-surface-elevated); text-align: center;">
+            <div style="font-size: 11px; color: var(--text-secondary);">Overall Accuracy</div>
+            <div id="eval-accuracy" style="font-size: 24px; font-weight: 800; color: var(--accent-cyan); margin-top: 4px;">--%</div>
+          </div>
+          <div class="card" style="background: var(--bg-surface-elevated); text-align: center;">
+            <div style="font-size: 11px; color: var(--text-secondary);">Benchmark Samples</div>
+            <div id="eval-samples" style="font-size: 24px; font-weight: 800; color: #fff; margin-top: 4px;">--</div>
+          </div>
+          <div class="card" style="background: var(--bg-surface-elevated); text-align: center;">
+            <div style="font-size: 11px; color: var(--text-secondary);">Evaluation Latency</div>
+            <div id="eval-time" style="font-size: 24px; font-weight: 800; color: var(--accent-violet); margin-top: 4px;">-- ms</div>
+          </div>
+          <div class="card" style="background: var(--bg-surface-elevated); text-align: center;">
+            <div style="font-size: 11px; color: var(--text-secondary);">Landmark Stability</div>
+            <div id="eval-stability" style="font-size: 24px; font-weight: 800; color: var(--accent-magenta); margin-top: 4px;">--%</div>
+          </div>
+        </div>
+
+        <div style="font-weight: 700; font-size: 14px; margin-bottom: 8px;">Multi-Class Gesture Confusion Matrix</div>
+        <div style="overflow-x: auto;">
+          <table id="confusion-matrix-table" class="matrix-table">
+            <tbody>
+              <tr><td style="color: var(--text-muted); padding: 20px;">Click 'Run Quantitative Evaluation' above to execute multi-class benchmark.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Studio Floating Notification Toast -->
+  <div id="studio-toast" class="studio-toast"></div>
+
+  <script src="/static/js/audio_engine.js"></script>
+  <script src="/static/js/app.js"></script>
+  <script type="module" src="/static/js/hero_character.js"></script>
+</body>
+</html>
