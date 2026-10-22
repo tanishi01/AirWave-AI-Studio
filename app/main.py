@@ -35,7 +35,6 @@ from app.music.scales import (
 )
 from app.music.motion_score import MotionScoreTracker
 from app.recording.recorder import SessionRecorder
-from app.ai.music_copilot import MusicCopilot
 from app.storage.database import init_database
 from app.storage.repositories import CalibrationRepository
 from app.diagnostics.metrics import SystemMetricsCollector
@@ -53,7 +52,6 @@ mapping_engine: GestureMappingEngine = None
 audio_synthesizer: AudioSynthesizer = None
 motionscore_tracker: MotionScoreTracker = None
 session_recorder: SessionRecorder = None
-copilot: MusicCopilot = None
 metrics_collector: SystemMetricsCollector = None
 visionlab_evaluator: VisionLabEvaluator = None
 
@@ -122,7 +120,7 @@ def vision_processing_loop():
             recognized_gesture = g_res["gesture"]
             gesture_conf = g_res["confidence"]
 
-            # 3. MotionScore AI Calculation
+            # 3. MotionScore Calculation
             motion_data = motionscore_tracker.update(primary_hand["primary_tip"], secondary_hand)
 
             # 4. Calibration & Spatial Normalization
@@ -294,7 +292,7 @@ def vision_processing_loop():
 async def lifespan(app: FastAPI):
     """Application startup and graceful shutdown handler."""
     global camera_manager, hand_tracker, calibration_mgr, gesture_recognizer, gesture_classifier
-    global mapping_engine, audio_synthesizer, motionscore_tracker, session_recorder, copilot
+    global mapping_engine, audio_synthesizer, motionscore_tracker, session_recorder
     global metrics_collector, visionlab_evaluator, is_pipeline_running, pipeline_thread
     global main_event_loop
 
@@ -327,7 +325,6 @@ async def lifespan(app: FastAPI):
 
     motionscore_tracker = MotionScoreTracker()
     session_recorder = SessionRecorder()
-    copilot = MusicCopilot(api_key=settings.ANTHROPIC_API_KEY)
     metrics_collector = SystemMetricsCollector()
     visionlab_evaluator = VisionLabEvaluator(classifier=gesture_classifier)
 

@@ -2,7 +2,7 @@
  * AIRWAVE AI - Studio Application Controller
  * 
  * Manages WebSocket streams, instrument views, keyboard visualizers,
- * theremin canvas, AI copilot chat, recording timeline, and VisionLab diagnostics.
+ * theremin canvas, AI sample playback, recording timeline, and VisionLab diagnostics.
  */
 
 // Application State
@@ -38,7 +38,6 @@ document.addEventListener("DOMContentLoaded", () => {
   setupNavigation();
   setupKeyboardFallback();
   setupAudioControls();
-  setupCopilot();
   setupRecordingControls();
   setupCalibrationControls();
   loadKeyboardLayout();
@@ -57,6 +56,7 @@ function setupNavigation() {
     btn.addEventListener("click", () => {
       const viewId = btn.getAttribute("data-view");
       switchView(viewId);
+      if (viewId === "view-settings") loadSettingsCameraStatus();
     });
   });
 
@@ -71,6 +71,22 @@ function setupNavigation() {
 }
 
 function switchView(viewId) {
+  const previousView = state.currentView;
+  if (previousView !== viewId) {
+    if (isAiSampleView(previousView)) window.stopAiSamples?.();
+
+    const nextInstrument = getLiveInstrument(viewId);
+    if (nextInstrument === "piano") stopLiveTheremin();
+    else if (nextInstrument === "theremin") stopLivePiano();
+    else if (nextInstrument === "studio") {
+      if (state.instrumentMode === "piano") stopLiveTheremin();
+      else stopLivePiano();
+    } else {
+      stopLivePiano();
+      stopLiveTheremin();
+    }
+  }
+
   state.currentView = viewId;
   document.querySelectorAll(".nav-item").forEach((b) => {
     b.classList.toggle("active", b.getAttribute("data-view") === viewId);
@@ -88,7 +104,69 @@ function switchView(viewId) {
 }
 window.switchView = switchView;
 
+function isAiSampleView(viewId) {
+  return viewId === "view-ai-samples";
+}
+
+function getLiveInstrument(viewId) {
+  if (viewId === "view-piano") return "piano";
+  if (viewId === "view-theremin") return "theremin";
+  if (viewId === "view-studio") return "studio";
+  return null;
+}
+
+function isLivePianoActive() {
+  return state.currentView === "view-piano" ||
+    (state.currentView === "view-studio" && state.instrumentMode === "piano");
+}
+
+function isLiveThereminActive() {
+  return state.currentView === "view-theremin" ||
+    (state.currentView === "view-studio" && state.instrumentMode === "theremin");
+}
+
+// Keep live input guarded at the sound boundary as well as at its event source.
+// AI Samples intentionally call the shared audio engine from ai_samples.js.
+function triggerLivePianoNote(midi, velocity) {
+  if (!isLivePianoActive()) return false;
+  window.audioEngine.noteOn(midi, velocity);
+  return true;
+}
+
+function releaseLivePianoNote(midi) {
+  if (!isLivePianoActive()) return false;
+  window.audioEngine.noteOff(midi);
+  return true;
+}
+
+function updateLiveTheremin(freq, amplitude, muted = false) {
+  if (!isLiveThereminActive()) return false;
+  window.audioEngine.updateTheremin(freq, amplitude, muted);
+  return true;
+}
+
+function stopLivePiano() {
+  if (window.audioEngine) window.audioEngine.allNotesOff();
+  state.activeMidiNote = null;
+  state.previewMidiNote = null;
+  activeKeysPressed.clear();
+  getLivePianoKeys().forEach((key) => key.classList.remove("active", "preview"));
+}
+
+function stopLiveTheremin() {
+  thereminTargetAmp = 0;
+  thereminCurrentAmp = 0;
+  state.activeThereminAmp = 0;
+  isHandTracked = false;
+  isMouseDragging = false;
+  if (window.audioEngine?.isInitialized) window.audioEngine.updateTheremin(thereminCurrentFreq, 0, true);
+}
+
 function setInstrumentMode(mode) {
+  if (state.currentView === "view-studio" && state.instrumentMode !== mode) {
+    if (mode === "piano") stopLiveTheremin();
+    else stopLivePiano();
+  }
   state.instrumentMode = mode;
   document.querySelectorAll(".btn-mode-toggle").forEach((b) => {
     b.classList.toggle("active", b.getAttribute("data-mode") === mode);
@@ -248,15 +326,17 @@ function handleFrameUpdate(data) {
   });
 
   // 4. Instrument Handling & Audio Triggers
-  if (data.instrument_mode === "piano") {
-    handlePianoPreview(data.piano_hover_note, data.is_muted);
-    handlePianoUpdate(data.active_note, data.is_muted);
-  } else if (data.instrument_mode === "theremin") {
-    handlePianoPreview(null, true);
-    handleThereminUpdate(data.theremin, data.is_muted);
+  if (isLivePianoActive() || isLiveThereminActive()) {
+    if (isLivePianoActive() && data.instrument_mode === "piano") {
+      handlePianoPreview(data.piano_hover_note, data.is_muted);
+      handlePianoUpdate(data.active_note, data.is_muted);
+    } else if (isLiveThereminActive() && data.instrument_mode === "theremin") {
+      handlePianoPreview(null, true);
+      handleThereminUpdate(data.theremin, data.is_muted);
+    }
   }
 
-  // 5. MotionScore AI Telemetry
+  // 5. MotionScore Telemetry
   if (data.motionscore) {
     updateMotionScoreUI(data.motionscore);
   }
@@ -268,24 +348,28 @@ function handlePianoPreview(hoverMidi, isMuted) {
   if (targetMidi === state.previewMidiNote) return;
 
   if (state.previewMidiNote !== null) {
-    document.querySelectorAll(`.piano-key[data-midi="${state.previewMidiNote}"]`)
-      .forEach((key) => key.classList.remove("preview"));
+    getLivePianoKeys(state.previewMidiNote).forEach((key) => key.classList.remove("preview"));
   }
   state.previewMidiNote = targetMidi;
   if (targetMidi !== null) {
-    document.querySelectorAll(`.piano-key[data-midi="${targetMidi}"]`)
-      .forEach((key) => key.classList.add("preview"));
+    getLivePianoKeys(targetMidi).forEach((key) => key.classList.add("preview"));
   }
+}
+
+function getLivePianoKeys(midi = null) {
+  const selector = midi === null ? ".piano-key" : `.piano-key[data-midi="${midi}"]`;
+  return [...document.querySelectorAll(selector)].filter((key) => !key.classList.contains("ai-sample-display-key"));
 }
 
 // --- Air Piano Visual & Audio Sync ---
 
 function handlePianoUpdate(activeNote, isMuted) {
-  const currentKeyElements = document.querySelectorAll(".piano-key");
+  if (!isLivePianoActive()) return;
+  const currentKeyElements = getLivePianoKeys();
 
   if (!activeNote || isMuted) {
     if (state.activeMidiNote !== null) {
-      window.audioEngine.noteOff(state.activeMidiNote);
+      releaseLivePianoNote(state.activeMidiNote);
       state.activeMidiNote = null;
     }
     currentKeyElements.forEach((k) => k.classList.remove("active"));
@@ -296,10 +380,10 @@ function handlePianoUpdate(activeNote, isMuted) {
   if (midi !== state.activeMidiNote) {
     // Release previous note
     if (state.activeMidiNote !== null) {
-      window.audioEngine.noteOff(state.activeMidiNote);
+      releaseLivePianoNote(state.activeMidiNote);
     }
     // Trigger new note
-    window.audioEngine.noteOn(midi, 0.85);
+    triggerLivePianoNote(midi, 0.85);
     state.activeMidiNote = midi;
 
     // Highlight active key
@@ -548,6 +632,7 @@ function setupThereminInteractions() {
   const canvases = document.querySelectorAll(".theremin-canvas");
   canvases.forEach((canvas) => {
     function processInput(clientX, clientY) {
+      if (!isLiveThereminActive()) return;
       const rect = canvas.getBoundingClientRect();
       const nx = Math.max(0.0, Math.min(1.0, (clientX - rect.left) / rect.width));
       const ny = Math.max(0.0, Math.min(1.0, (clientY - rect.top) / rect.height));
@@ -562,7 +647,7 @@ function setupThereminInteractions() {
       state.activeThereminAmp = amp;
 
       if (window.audioEngine) {
-        window.audioEngine.updateTheremin(freq, amp, false);
+        updateLiveTheremin(freq, amp, false);
       }
 
       document.querySelectorAll(".hud-theremin-freq").forEach((el) => {
@@ -582,6 +667,7 @@ function setupThereminInteractions() {
     }
 
     function stopInput() {
+      if (!isLiveThereminActive()) return;
       if (isMouseDragging) {
         isMouseDragging = false;
         if (!isHandTracked) {
@@ -607,6 +693,7 @@ function setupThereminInteractions() {
 
     // Mouse handlers
     canvas.addEventListener("mousedown", (e) => {
+      if (!isLiveThereminActive()) return;
       window.audioEngine.resumeContext();
       processInput(e.clientX, e.clientY);
     });
@@ -618,6 +705,7 @@ function setupThereminInteractions() {
 
     // Touch handlers
     canvas.addEventListener("touchstart", (e) => {
+      if (!isLiveThereminActive()) return;
       if (e.touches.length > 0) {
         e.preventDefault();
         window.audioEngine.resumeContext();
@@ -638,11 +726,12 @@ function setupThereminInteractions() {
 }
 
 function handleThereminUpdate(thereminData, isMuted) {
+  if (!isLiveThereminActive()) return;
   if (!thereminData || isMuted) {
     thereminTargetAmp = 0.0;
     isHandTracked = false;
     if (!isMouseDragging) {
-      window.audioEngine.updateTheremin(thereminCurrentFreq, 0, true);
+      updateLiveTheremin(thereminCurrentFreq, 0, true);
       state.activeThereminAmp = 0;
       document.querySelectorAll(".hud-theremin-amp").forEach((el) => {
         el.textContent = "0%";
@@ -661,7 +750,7 @@ function handleThereminUpdate(thereminData, isMuted) {
   state.activeThereminAmp = amplitude;
 
   if (!isMouseDragging) {
-    window.audioEngine.updateTheremin(freq, amplitude, false);
+    updateLiveTheremin(freq, amplitude, false);
   }
 
   document.querySelectorAll(".hud-theremin-freq").forEach((el) => {
@@ -672,7 +761,7 @@ function handleThereminUpdate(thereminData, isMuted) {
   });
 }
 
-// --- MotionScore AI Presets Controller ---
+// --- MotionScore Presets Controller ---
 
 const MOTIONSCORE_PRESETS = {
   ambient_flow: {
@@ -803,7 +892,7 @@ window.showToast = function(msg) {
   }, 2800);
 };
 
-// --- MotionScore AI Dashboard ---
+// --- MotionScore Dashboard ---
 
 function updateMotionScoreUI(motion) {
   const speedFill = document.getElementById("bar-motion-speed");
@@ -835,27 +924,27 @@ function updateMotionScoreUI(motion) {
 function setupKeyboardFallback() {
   window.addEventListener("keydown", (e) => {
     const key = e.key.toLowerCase();
-    if (KEYBOARD_MAP[key] && !activeKeysPressed.has(key)) {
+    if (isLivePianoActive() && KEYBOARD_MAP[key] && !activeKeysPressed.has(key)) {
       activeKeysPressed.add(key);
       const midi = KEYBOARD_MAP[key];
-      window.audioEngine.noteOn(midi, 0.8);
+      triggerLivePianoNote(midi, 0.8);
       highlightKeyByMidi(midi, true);
     }
   });
 
   window.addEventListener("keyup", (e) => {
     const key = e.key.toLowerCase();
-    if (KEYBOARD_MAP[key]) {
+    if (KEYBOARD_MAP[key] && activeKeysPressed.has(key)) {
       activeKeysPressed.delete(key);
       const midi = KEYBOARD_MAP[key];
-      window.audioEngine.noteOff(midi);
+            releaseLivePianoNote(midi);
       highlightKeyByMidi(midi, false);
     }
   });
 }
 
 function highlightKeyByMidi(midi, isActive) {
-  document.querySelectorAll(`.piano-key[data-midi="${midi}"]`).forEach((k) => {
+  getLivePianoKeys(midi).forEach((k) => {
     k.classList.toggle("active", isActive);
   });
 }
@@ -880,6 +969,7 @@ function renderKeyboardKeys(keys) {
     keys.forEach((k) => {
       const keyEl = document.createElement("div");
       keyEl.className = `piano-key ${k.key_type === "white" ? "key-white" : "key-black"}`;
+      if (container.classList.contains("ai-sample-keyboard")) keyEl.classList.add("ai-sample-display-key");
       keyEl.setAttribute("data-midi", k.midi);
       if (k.key_type === "black") {
         keyEl.style.left = `${k.x_start * 100}%`;
@@ -891,107 +981,19 @@ function renderKeyboardKeys(keys) {
       label.textContent = k.name;
       keyEl.appendChild(label);
 
-      // Mouse click support
-      keyEl.addEventListener("mousedown", () => window.audioEngine.noteOn(k.midi, 0.8));
-      keyEl.addEventListener("mouseup", () => window.audioEngine.noteOff(k.midi));
-      keyEl.addEventListener("mouseleave", () => window.audioEngine.noteOff(k.midi));
+      // The AI Samples keyboard is a playback display, not a second instrument input.
+      if (!container.classList.contains("ai-sample-keyboard")) {
+        keyEl.addEventListener("mousedown", () => {
+          triggerLivePianoNote(k.midi, 0.8);
+        });
+        keyEl.addEventListener("mouseup", () => releaseLivePianoNote(k.midi));
+        keyEl.addEventListener("mouseleave", () => releaseLivePianoNote(k.midi));
+      }
 
       container.appendChild(keyEl);
     });
   });
 }
-
-// --- AI Music Copilot ---
-
-function setupCopilot() {
-  const sendBtn = document.getElementById("btn-send-copilot");
-  const inputEl = document.getElementById("copilot-input");
-
-  if (sendBtn && inputEl) {
-    sendBtn.addEventListener("click", () => submitCopilotQuery(inputEl.value));
-    inputEl.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") submitCopilotQuery(inputEl.value);
-    });
-  }
-
-  // Quick Chips
-  document.querySelectorAll(".copilot-chip").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      const prompt = chip.getAttribute("data-prompt");
-      if (inputEl) inputEl.value = prompt;
-      submitCopilotQuery(prompt);
-    });
-  });
-}
-
-async function submitCopilotQuery(prompt) {
-  if (!prompt || !prompt.trim()) return;
-  const messagesBox = document.getElementById("copilot-messages");
-  const inputEl = document.getElementById("copilot-input");
-  inputEl.value = "";
-
-  // Append user bubble
-  appendChatBubble("user", prompt);
-
-  try {
-    const res = await fetch("/api/copilot", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        prompt: prompt,
-        current_context: {
-          instrument_mode: state.instrumentMode,
-          root: state.rootKey,
-          scale: state.scaleType,
-        },
-      }),
-    });
-    const data = await res.json();
-    appendAssistantBubble(data);
-  } catch (e) {
-    appendChatBubble("assistant", `Error connecting to Copilot: ${e.message}`);
-  }
-}
-
-function appendChatBubble(role, text) {
-  const box = document.getElementById("copilot-messages");
-  if (!box) return;
-  const bubble = document.createElement("div");
-  bubble.className = `chat-bubble ${role}`;
-  bubble.textContent = text;
-  box.appendChild(bubble);
-  box.scrollTop = box.scrollHeight;
-}
-
-function appendAssistantBubble(data) {
-  const box = document.getElementById("copilot-messages");
-  if (!box) return;
-
-  const bubble = document.createElement("div");
-  bubble.className = "chat-bubble assistant";
-
-  const badgeSource = data.assistant_type === "claude_ai" ? "Claude 3.5 Sonnet (API)" : "Local Music Theory Engine";
-  bubble.innerHTML = `
-    <div style="font-size: 10px; color: var(--accent-cyan); margin-bottom: 4px; font-family: monospace;">SOURCE: ${badgeSource}</div>
-    <div class="chat-bubble-title">${data.title}</div>
-    <p>${data.explanation}</p>
-    ${data.recommended_chords ? `<div style="margin-top: 8px; font-weight: 600;">Recommended Chords: <span style="color: var(--accent-cyan);">${data.recommended_chords.join(" — ")}</span></div>` : ""}
-    ${data.practice_tips ? `<ul style="margin-top: 8px; padding-left: 18px; font-size: 12px; color: var(--text-secondary);">${data.practice_tips.map(t => `<li>${t}</li>`).join("")}</ul>` : ""}
-    ${data.suggested_config ? `<button class="btn btn-primary btn-sm" style="margin-top: 10px;" onclick='applyPreset(${JSON.stringify(data.suggested_config)})'>Apply Preset to Studio</button>` : ""}
-  `;
-  box.appendChild(bubble);
-  box.scrollTop = box.scrollHeight;
-}
-
-window.applyPreset = function(config) {
-  if (config.instrument_mode) setInstrumentMode(config.instrument_mode);
-  if (config.waveform) {
-    window.audioEngine.setPianoWaveform(config.waveform);
-    window.audioEngine.setThereminWaveform(config.waveform);
-  }
-  if (config.filter_cutoff) window.audioEngine.setFilterCutoff(config.filter_cutoff);
-  alert(`Preset applied! Instrument set to ${config.instrument_mode.toUpperCase()} (${config.root} ${config.scale}).`);
-};
 
 // --- Recording & Piano Roll ---
 
@@ -1125,7 +1127,8 @@ function renderVisionLabReport(report) {
   document.getElementById("eval-accuracy").textContent = `${report.overall_accuracy_percent}%`;
   document.getElementById("eval-samples").textContent = `${report.total_benchmark_samples}`;
   document.getElementById("eval-time").textContent = `${report.evaluation_time_ms} ms`;
-  document.getElementById("eval-stability").textContent = `${report.landmark_stability_index}%`;
+  document.getElementById("eval-sample-sources").innerHTML =
+    `Generated prototypes: ${report.generated_prototype_samples}<br>Saved gestures: ${report.saved_gesture_samples}`;
 
   // Render Confusion Matrix
   const table = document.getElementById("confusion-matrix-table");
@@ -1147,6 +1150,26 @@ function renderVisionLabReport(report) {
   });
   html += "</tbody>";
   table.innerHTML = html;
+}
+
+async function loadSettingsCameraStatus() {
+  const statusEl = document.getElementById("settings-camera-status");
+  if (!statusEl) return;
+  statusEl.textContent = "Checking…";
+  try {
+    const response = await fetch("/api/status");
+    if (!response.ok) throw new Error("Status request failed");
+    const { camera } = await response.json();
+    if (!camera || !camera.is_running) {
+      statusEl.textContent = "Camera is not running.";
+    } else if (camera.is_real_camera) {
+      statusEl.textContent = `Physical camera active${camera.fps ? ` (${camera.fps} FPS)` : ""}.`;
+    } else {
+      statusEl.textContent = "Synthetic fallback feed active; physical camera unavailable.";
+    }
+  } catch (_) {
+    statusEl.textContent = "Camera status unavailable.";
+  }
 }
 
 // Audio controls setup

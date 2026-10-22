@@ -18,7 +18,6 @@ pytest -v
 tests/test_api.py::test_status_endpoint PASSED                           [  3%]
 tests/test_api.py::test_scales_endpoint PASSED                           [  7%]
 tests/test_api.py::test_progressions_endpoint PASSED                     [ 11%]
-tests/test_api.py::test_copilot_local_fallback PASSED                    [ 14%]
 tests/test_api.py::test_exercises_and_scoring_api PASSED                 [ 18%]
 tests/test_api.py::test_calibration_api PASSED                           [ 22%]
 tests/test_api.py::test_motionscore_presets_endpoint PASSED              [ 25%]
@@ -66,6 +65,7 @@ tests/test_recording.py::test_recording_repository_crud PASSED           [100%]
    - Closed fist, open palm, and pinch classification.
    - 3-frame temporal debounce stability.
    - ML classifier leave-one-out cross validation and confusion matrix generation.
+   - VisionLab generated-prototype and saved-sample counts, and no duplicate loading across repeated evaluations.
 
 4. **Recording & Persistence (`tests/test_recording.py`)**:
    - Performance session start, event capture, status, and stop.
@@ -74,4 +74,4 @@ tests/test_recording.py::test_recording_repository_crud PASSED           [100%]
    - SQLite CRUD operations for performance sessions.
 
 5. **API & Endpoints (`tests/test_api.py`)**:
-   - `/api/status`, `/api/scales`, `/api/progressions`, `/api/copilot`, `/api/exercises`, `/api/calibration`, `/api/presets`, `/api/visionlab/evaluate`.
+   - `/api/status`, `/api/scales`, `/api/progressions`, `/api/ai-samples/{instrument}`, `/api/exercises`, `/api/calibration`, `/api/presets`, `/api/visionlab/evaluate`.

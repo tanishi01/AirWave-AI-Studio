@@ -3,9 +3,10 @@
 
 from pathlib import Path
 import os
-from pathlib import Path
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env", override=False)
 DATA_DIR = BASE_DIR / "data"
 RECORDINGS_DIR = BASE_DIR / "recordings"
 MODELS_DIR = BASE_DIR / "models"
@@ -43,7 +44,10 @@ class Settings:
     # SQLite Database
     DATABASE_PATH: str = str(DATA_DIR / "airwave.db")
     
-    # Anthropic API Key (AI Copilot)
-    ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "")
+    # Gemini API Key (AI sample generation)
+    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+    OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "")
+    AI_SAMPLES_PROVIDER: str = os.getenv("AI_SAMPLES_PROVIDER", "gemini").strip().lower()
+    AI_SAMPLES_FALLBACK_PROVIDER: str = os.getenv("AI_SAMPLES_FALLBACK_PROVIDER", "openai").strip().lower()
 
 settings = Settings()

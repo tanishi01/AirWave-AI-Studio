@@ -1,4 +1,4 @@
-"""AIRWAVE AI - MotionScore AI: Kinetic-to-Musical Intelligence Engine
+"""AIRWAVE AI - MotionScore: Kinetic-to-Musical Intelligence Engine
 
 Extracts physical kinetic metrics from hand tracking:
 - Velocity (speed & vector direction)

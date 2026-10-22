@@ -1,21 +1,24 @@
 """AIRWAVE AI - API: REST Endpoints & Service Controllers
 
-Exposes APIs for instruments, scales, chords, AI Copilot, recordings,
+Exposes APIs for instruments, scales, chords, AI samples, recordings,
 audio file exports (WAV/MIDI), calibration, and VisionLab diagnostics.
 """
 
 from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import FileResponse, StreamingResponse
+from starlette.background import BackgroundTask
 from pydantic import BaseModel
 from typing import Dict, Any, List, Optional
 import os
 import cv2
 import json
+import math
+import tempfile
 import time
 from pathlib import Path
 
-from app.config import settings, RECORDINGS_DIR
-from app.music.scales import NOTE_NAMES, SCALE_INTERVALS, get_scale_notes, get_keyboard_layout
+from app.config import settings, RECORDINGS_DIR, BASE_DIR
+from app.music.scales import NOTE_NAMES, SCALE_INTERVALS, get_scale_notes, get_keyboard_layout, midi_to_note_info
 from app.music.chords import PROGRESSION_PRESETS, get_diatonic_chords, generate_progression
 from app.music.melody import PRACTICE_EXERCISES, generate_melody_motif, score_practice_attempt
 from app.music.motion_score import MOTIONSCORE_PRESETS
@@ -25,12 +28,42 @@ from app.recording.export import export_session_to_wav, export_session_to_midi_f
 router = APIRouter(prefix="/api")
 
 
+def validate_ai_sample_sequence(payload: Any, instrument: str) -> List[Dict[str, Any]]:
+    """Validate model output and normalize note names before sending it to playback."""
+    if instrument not in {"piano", "theremin"} or not isinstance(payload, dict):
+        raise ValueError("Invalid instrument or AI response")
+    notes = payload.get("notes")
+    if not isinstance(notes, list) or not 3 <= len(notes) <= 8:
+        raise ValueError("AI response must contain 3 to 8 notes")
+
+    min_midi, max_midi = (48, 72) if instrument == "piano" else (48, 84)
+    validated = []
+    for note in notes:
+        if not isinstance(note, dict):
+            raise ValueError("Invalid note in AI response")
+        midi = note.get("midi")
+        duration = note.get("duration")
+        if type(midi) is not int or not min_midi <= midi <= max_midi:
+            raise ValueError("AI note is outside the playable range")
+        if (
+            isinstance(duration, bool)
+            or not isinstance(duration, (int, float))
+            or not math.isfinite(duration)
+            or not 0.15 <= duration <= 0.8
+        ):
+            raise ValueError("AI note duration must be between 0.15 and 0.8 seconds")
+        validated.append({
+            "name": midi_to_note_info(midi)["name"],
+            "midi": midi,
+            "duration": round(float(duration), 3),
+        })
+
+    if sum(note["duration"] for note in validated) > 4.0:
+        raise ValueError("AI melody is too long")
+    return validated
+
+
 # --- Request Bodies ---
-class CopilotQueryRequest(BaseModel):
-    prompt: str
-    current_context: Optional[Dict[str, Any]] = None
-
-
 class PracticeScoreRequest(BaseModel):
     expected_midis: List[int]
     played_midis: List[int]
@@ -60,16 +93,48 @@ class GestureSampleRequest(BaseModel):
 
 # --- Routes ---
 
+@router.post("/ai-samples/{instrument}")
+def generate_ai_sample(instrument: str):
+    """Generate a melody with Gemini and use OpenAI only for retryable provider failures."""
+    if instrument not in {"piano", "theremin"}:
+        raise HTTPException(status_code=404, detail="Unknown sample instrument")
+
+    if settings.AI_SAMPLES_PROVIDER != "gemini":
+        raise HTTPException(status_code=503, detail="AI sample primary provider configuration must be gemini.")
+
+    from app.ai.gemini_client import GeminiAPIError, GeminiMusicClient
+    try:
+        generated = GeminiMusicClient(settings.GEMINI_API_KEY).generate_sample_sequence(instrument)
+    except GeminiAPIError as error:
+        retryable_categories = {"quota_exhausted", "rate_limit", "quota_or_rate_limit", "temporary_failure"}
+        if error.category not in retryable_categories:
+            raise HTTPException(status_code=error.status_code, detail=str(error))
+        if settings.AI_SAMPLES_FALLBACK_PROVIDER != "openai":
+            raise HTTPException(status_code=error.status_code, detail=str(error))
+
+        from app.ai.openai_client import OpenAIAPIError, OpenAIMusicClient
+        try:
+            generated = OpenAIMusicClient(settings.OPENAI_API_KEY).generate_sample_sequence(instrument)
+        except OpenAIAPIError as fallback_error:
+            raise HTTPException(
+                status_code=fallback_error.status_code,
+                detail=f"Gemini failed: {error}. OpenAI fallback failed: {fallback_error}.",
+            ) from None
+    try:
+        notes = validate_ai_sample_sequence(generated, instrument)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=502, detail="The AI provider returned an invalid note sequence.")
+    return {"instrument": instrument, "notes": notes}
+
 @router.get("/status")
 def get_system_status():
     """System health and subsystem initialization states."""
-    from app.main import camera_manager, hand_tracker, audio_synthesizer, metrics_collector, copilot
+    from app.main import camera_manager, hand_tracker, audio_synthesizer, metrics_collector
     return {
         "status": "online",
         "camera": camera_manager.get_status() if camera_manager else {},
         "tracker_initialized": hand_tracker.is_initialized if hand_tracker else False,
         "audio_mixer_active": audio_synthesizer.is_mixer_initialized if audio_synthesizer else False,
-        "claude_available": copilot.claude_client.is_available() if copilot else False,
         "telemetry": metrics_collector.get_telemetry() if metrics_collector else {},
     }
 
@@ -104,16 +169,6 @@ def get_progressions(root: str = "C", scale_type: str = "major"):
         "diatonic_chords": diatonic,
         "progression_presets": presets,
     }
-
-
-@router.post("/copilot")
-def query_copilot(req: CopilotQueryRequest):
-    """Query AI Music Copilot (Claude API or offline music engine)."""
-    from app.main import copilot
-    if not copilot:
-        raise HTTPException(status_code=500, detail="Copilot engine not initialized")
-    result = copilot.process_query(req.prompt, req.current_context)
-    return result
 
 
 @router.get("/exercises")
@@ -191,18 +246,54 @@ def delete_recording(rec_id: str):
 def download_wav(rec_id: str):
     """Download performance as a WAV audio file."""
     rec = RecordingRepository.get_by_id(rec_id)
-    if not rec or not rec.get("wav_path") or not os.path.exists(rec["wav_path"]):
+    if not rec:
         raise HTTPException(status_code=404, detail="WAV file not found")
-    return FileResponse(rec["wav_path"], media_type="audio/wav", filename=f"{rec['name']}.wav")
+    wav_path = rec.get("wav_path")
+    if wav_path and os.path.exists(wav_path):
+        return FileResponse(wav_path, media_type="audio/wav", filename=f"{rec['name']}.wav")
+
+    descriptor, wav_path = tempfile.mkstemp(suffix=".wav")
+    os.close(descriptor)
+    try:
+        if not export_session_to_wav(rec.get("events", []), wav_path):
+            raise HTTPException(status_code=404, detail="WAV export is unavailable for this recording")
+        return FileResponse(
+            wav_path,
+            media_type="audio/wav",
+            filename=f"{rec['name']}.wav",
+            background=BackgroundTask(os.remove, wav_path),
+        )
+    except Exception:
+        if os.path.exists(wav_path):
+            os.remove(wav_path)
+        raise
 
 
 @router.get("/recordings/{rec_id}/export/midi")
 def download_midi(rec_id: str):
     """Download performance as a Standard MIDI file."""
     rec = RecordingRepository.get_by_id(rec_id)
-    if not rec or not rec.get("midi_path") or not os.path.exists(rec["midi_path"]):
+    if not rec:
         raise HTTPException(status_code=404, detail="MIDI file not found")
-    return FileResponse(rec["midi_path"], media_type="audio/midi", filename=f"{rec['name']}.mid")
+    midi_path = rec.get("midi_path")
+    if midi_path and os.path.exists(midi_path):
+        return FileResponse(midi_path, media_type="audio/midi", filename=f"{rec['name']}.mid")
+
+    descriptor, midi_path = tempfile.mkstemp(suffix=".mid")
+    os.close(descriptor)
+    try:
+        if not export_session_to_midi_file(rec.get("events", []), midi_path):
+            raise HTTPException(status_code=404, detail="MIDI export is unavailable for this recording")
+        return FileResponse(
+            midi_path,
+            media_type="audio/midi",
+            filename=f"{rec['name']}.mid",
+            background=BackgroundTask(os.remove, midi_path),
+        )
+    except Exception:
+        if os.path.exists(midi_path):
+            os.remove(midi_path)
+        raise
 
 
 @router.get("/calibration")
@@ -226,7 +317,7 @@ def update_calibration(req: CalibrationUpdateRequest):
 
 @router.get("/presets")
 def get_presets():
-    """List MotionScore AI kinetic presets."""
+    """List MotionScore kinetic presets."""
     return {"presets": MOTIONSCORE_PRESETS}
 
 
@@ -243,10 +334,7 @@ def run_visionlab_evaluation():
 @router.post("/visionlab/sample")
 def add_gesture_sample(req: GestureSampleRequest):
     """Save an empirical gesture sample from live camera tracking."""
-    from app.main import gesture_classifier
     sample_id = GestureSampleRepository.add_sample(req.label, req.landmarks)
-    if gesture_classifier:
-        gesture_classifier.add_sample(req.label, req.landmarks)
     return {"success": True, "sample_id": sample_id}
 
 

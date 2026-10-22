@@ -4,7 +4,6 @@ Collects measured system telemetry:
 - Hand detection success rate
 - Frames per second (FPS)
 - Computer vision pipeline latency (ms)
-- Landmark spatial stability
 - Audio event jitter
 - Host memory and CPU usage
 """

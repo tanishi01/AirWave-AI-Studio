@@ -1,4 +1,4 @@
-"""AIRWAVE AI - Unit & Integration Tests: REST API & Copilot Endpoints
+"""AIRWAVE AI - Unit & Integration Tests: REST API Endpoints
 """
 
 import pytest
@@ -35,19 +35,6 @@ def test_progressions_endpoint(client):
     data = res.json()
     assert len(data["diatonic_chords"]) == 7
     assert len(data["progression_presets"]) > 0
-
-
-def test_copilot_local_fallback(client):
-    res = client.post("/api/copilot", json={
-        "prompt": "Create a relaxing ambient sound",
-        "current_context": {"instrument_mode": "piano"},
-    })
-    assert res.status_code == 200
-    data = res.json()
-    assert "assistant_type" in data
-    assert "suggested_config" in data
-    assert "title" in data
-    assert len(data["recommended_chords"]) > 0
 
 
 def test_exercises_and_scoring_api(client):
@@ -98,6 +85,9 @@ def test_visionlab_evaluate_endpoint(client):
     assert data["is_evaluated"] is True
     assert data["overall_accuracy_percent"] > 0
     assert "confusion_matrix" in data
+    assert data["generated_prototype_samples"] > 0
+    assert data["saved_gesture_samples"] >= 0
+    assert "landmark_stability_index" not in data
 
 
 def test_camera_reopen_endpoint(client):

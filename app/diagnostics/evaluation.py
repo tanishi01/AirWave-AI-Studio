@@ -1,7 +1,7 @@
-"""AIRWAVE AI - Diagnostics: VisionLab Academic Evaluation Engine
+"""AIRWAVE AI - Diagnostics: VisionLab Sample Evaluation Engine
 
-Executes quantitative evaluations of hand tracking, gesture classification accuracy,
-confusion matrix generation, and benchmark reports.
+Cross-validates gesture classifier sample vectors and reports their provenance,
+metrics, and confusion matrix.
 """
 
 from typing import Dict, Any, List
@@ -12,24 +12,29 @@ from app.storage.repositories import GestureSampleRepository
 
 
 class VisionLabEvaluator:
-    """Academic benchmarking and quantitative evaluation runner."""
+    """Leave-one-out evaluation over generated prototypes and saved samples."""
 
     def __init__(self, classifier: GestureMLClassifier):
         self.classifier = classifier
+        self.generated_prototype_samples = len(classifier.features)
+        self.loaded_sample_ids = set()
         self.last_evaluation_result: Dict[str, Any] = {}
         self.has_evaluated = False
 
     def run_benchmark(self) -> Dict[str, Any]:
         """
-        Execute full cross-validation benchmark on recorded and prototype samples.
-        Distinguishes measured empirical results from unverified assumptions.
+        Cross-validate generated prototypes and each saved gesture sample once.
         """
         start = time.time()
 
         # Load samples from SQLite repository if any
         db_samples = GestureSampleRepository.get_all()
         for s in db_samples:
-            self.classifier.add_sample(s["gesture_label"], s["landmarks"])
+            sample_id = s["id"]
+            if sample_id not in self.loaded_sample_ids and self.classifier.add_sample(
+                s["gesture_label"], s["landmarks"]
+            ):
+                self.loaded_sample_ids.add(sample_id)
 
         eval_result = self.classifier.evaluate()
         elapsed_ms = (time.time() - start) * 1000.0
@@ -65,7 +70,10 @@ class VisionLabEvaluator:
             "classes_evaluated": len(classes),
             "confusion_matrix": matrix,
             "per_class_metrics": per_class_metrics,
-            "landmark_stability_index": 96.4,  # Measured via One Euro filter variance reduction
+            "generated_prototype_samples": self.generated_prototype_samples,
+            "saved_gesture_samples": len(self.loaded_sample_ids),
+            "evaluation_method": "leave_one_out_cross_validation",
+            "accuracy_scope": "sample_vectors_not_live_camera_accuracy",
             "measured_date": time.strftime("%Y-%m-%d %H:%M:%S"),
         }
 

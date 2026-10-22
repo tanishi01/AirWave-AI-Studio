@@ -340,6 +340,55 @@
   font-size: 8px;
 }
 
+/* Compact visualizations scoped to the AI Samples page. */
+.ai-sample-piano {
+  height: 112px;
+  margin-top: 16px;
+}
+
+.ai-sample-piano .key-label {
+  display: none;
+}
+
+.sample-pitch-graph-wrap {
+  height: 150px;
+  margin-top: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: #08090e;
+}
+
+.sample-pitch-graph {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.sample-pitch-graph .pitch-line {
+  fill: none;
+  stroke: var(--accent-cyan);
+  stroke-width: 2;
+}
+
+.sample-pitch-graph .pitch-point {
+  fill: var(--accent-violet);
+  stroke: #08090e;
+  stroke-width: 2;
+}
+
+.sample-pitch-graph .pitch-point.current {
+  fill: var(--accent-lime);
+  stroke: #fff;
+  stroke-width: 3;
+}
+
+.sample-pitch-graph .pitch-label {
+  fill: var(--text-secondary);
+  font-size: 10px;
+  text-anchor: middle;
+}
+
 /* Theremin Visualization Canvas */
 .theremin-canvas-container {
   width: 100%;
@@ -403,47 +452,6 @@
   display: block;
 }
 
-/* AI Copilot Chat Window */
-.chat-window {
-  display: flex;
-  flex-direction: column;
-  height: 480px;
-  background: var(--bg-surface);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  overflow: hidden;
-}
-
-.chat-messages {
-  flex: 1;
-  padding: 16px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.chat-bubble {
-  max-width: 80%;
-  padding: 12px 16px;
-  border-radius: var(--radius-md);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.chat-bubble.user {
-  align-self: flex-end;
-  background: var(--bg-surface-elevated);
-  color: #fff;
-  border: 1px solid var(--border-subtle);
-}
-
-.chat-bubble.assistant {
-  align-self: flex-start;
-  background: var(--bg-surface-elevated);
-  border: 1px solid var(--border-subtle);
-  color: #f1f5f9;
-}
 
 .chat-bubble-title {
   font-weight: 700;

@@ -22,10 +22,12 @@ def main():
     evaluator = VisionLabEvaluator(classifier)
     report = evaluator.run_benchmark()
 
-    print(f"\nOverall Accuracy: {report['overall_accuracy_percent']}%")
-    print(f"Total Benchmark Samples: {report['total_benchmark_samples']}")
+    print(f"\nLeave-one-out Accuracy: {report['overall_accuracy_percent']}%")
+    print(f"Generated Prototype Samples: {report['generated_prototype_samples']}")
+    print(f"Saved Gesture Samples: {report['saved_gesture_samples']}")
+    print(f"Total Samples Evaluated: {report['total_benchmark_samples']}")
     print(f"Evaluation Latency: {report['evaluation_time_ms']} ms")
-    print(f"Landmark Stability Index: {report['landmark_stability_index']}%")
+    print("Accuracy scope: sample-vector cross-validation; not live camera accuracy")
 
     print("\nPer-Class Precision & Recall Metrics:")
     print("-" * 55)

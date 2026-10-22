@@ -5,7 +5,7 @@ Runs automated hardware, API, and algorithmic diagnostics:
 - MediaPipe HandLandmarker inference
 - Pygame audio mixer verification
 - SQLite database integrity
-- AI Copilot readiness
+- Gesture classifier evaluation
 """
 
 import sys
@@ -22,7 +22,6 @@ from app.vision.hand_tracker import HandTracker
 from app.audio.synthesizer import AudioSynthesizer
 from app.storage.database import init_database
 from app.gestures.classifier import GestureMLClassifier
-from app.ai.music_copilot import MusicCopilot
 
 
 def run_diagnostics():
@@ -70,15 +69,11 @@ def run_diagnostics():
         print("  -> Audio Engine FAILED")
     synth.stop()
 
-    # 5. Copilot & ML Classifier
-    print("\n[5/5] Testing AI Copilot & Gesture Classifier...")
-    copilot = MusicCopilot()
-    res = copilot.process_query("Create a relaxing ambient sound")
-    print(f"  -> Music Copilot: OK (Mode: {res.get('assistant_type')}, Title: {res.get('title')})")
-
+    # 5. Gesture Classifier
+    print("\n[5/5] Testing Gesture Classifier...")
     classifier = GestureMLClassifier()
     eval_metrics = classifier.evaluate()
-    print(f"  -> ML Gesture Classifier: OK (Benchmark Accuracy: {eval_metrics['accuracy']}%)")
+    print(f"  -> ML Gesture Classifier: OK (Prototype-sample leave-one-out accuracy: {eval_metrics['accuracy']}%; not camera accuracy)")
 
     print("\n" + "=" * 65)
     print("ALL CORE AIRWAVE AI SUBSYSTEMS VERIFIED AND OPERATIONAL!")

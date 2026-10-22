@@ -1,7 +1,7 @@
 """AIRWAVE AI - Music Theory: Chords and Progressions
 
 Provides chord construction, diatonic chord progressions, voice leading,
-and chord-recommendation logic for the AI Music Copilot and Air Piano chord mode.
+and chord-recommendation logic for Air Piano chord mode.
 """
 
 from typing import List, Dict, Tuple

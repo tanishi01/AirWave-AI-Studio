@@ -1,6 +1,6 @@
 # AIRWAVE AI — User Guide & Studio Manual
 
-Welcome to **AIRWAVE AI — The Future of Touchless Music Creation**. This manual guides you through operating your virtual air instruments, configuring gestures, recording performances, and collaborating with the AI Music Copilot.
+Welcome to **AIRWAVE AI — The Future of Touchless Music Creation**. This manual guides you through operating your virtual air instruments, configuring gestures, recording performances, and generating AI sample melodies.
 
 ---
 
@@ -55,9 +55,9 @@ The gesture engine uses landmark geometry and temporal debouncing to prevent acc
 
 ---
 
-## 4. MotionScore AI — Kinetic Intelligence
+## 4. MotionScore — Kinetic Intelligence
 
-MotionScore AI analyzes the physical kinematics of your performance in real time:
+MotionScore analyzes the physical kinematics of your performance in real time:
 - **Kinetic Speed:** Measures hand velocity ($\Delta d / \Delta t$).
 - **Smoothness:** Inverse variance of speed. Rewards steady, deliberate motion.
 - **Kinetic Acceleration & Jerk:** Rapid changes in movement trigger expressive accents.
@@ -72,16 +72,9 @@ MotionScore AI analyzes the physical kinematics of your performance in real time
 
 ---
 
-## 5. AI Music Copilot
+## 5. AI Samples
 
-The AI Music Copilot pairs with you as a composer and sound design partner:
-- **Prompt Examples:**
-  - *"Create a relaxing ambient sound in D major."*
-  - *"Make the theremin sound darker and more mysterious."*
-  - *"Suggest a chord progression in A minor."*
-  - *"Help me practice beginner scales."*
-- **One-Click Application:** Click **Apply Preset to Studio** on any copilot recommendation to automatically configure scales, waveforms, filter cutoffs, and tempos.
-- **Dual Engine:** If an `ANTHROPIC_API_KEY` is provided, queries Claude 3.5 Sonnet. Otherwise, seamlessly runs the local deterministic music theory engine.
+Open **AI Samples**, choose Air Piano or Theremin, generate a short melody, review its notes and durations, then use Play or Stop. Generation requires `GEMINI_API_KEY` in the backend `.env` configuration.
 
 ---
 
@@ -99,8 +92,10 @@ The AI Music Copilot pairs with you as a composer and sound design partner:
 
 ## 7. VisionLab — Research & Evaluation
 
-Navigate to the **VisionLab** tab to view quantitative system telemetry:
+Navigate to the **VisionLab** tab to view:
 - Hand detection success rate (%)
 - Camera FPS and processing latency (ms)
-- Landmark stability index (%)
-- **Quantitative Benchmark:** Click **Run Quantitative Evaluation** to execute a cross-validation benchmark on the $k$-NN gesture classifier and view the multi-class confusion matrix.
+- Evaluation duration and leave-one-out classifier accuracy over the listed sample vectors.
+- Generated prototype and saved gesture sample counts, plus their multi-class confusion matrix.
+
+Generated prototype vectors are synthetic examples. The reported accuracy is not a real-world or live camera accuracy measurement.

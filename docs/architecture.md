@@ -12,7 +12,7 @@ flowchart TD
     HandTracker --> Smoother["One Euro Filter & Smoothing"]
     Smoother --> FeatureExtractor["Feature Extractor (16D Vector)"]
     FeatureExtractor --> Recognizer["Gesture Recognizer & State Machine"]
-    FeatureExtractor --> MotionScore["MotionScore AI Kinetics Engine"]
+    FeatureExtractor --> MotionScore["MotionScore Kinetics Engine"]
     
     Recognizer --> ActionDispatcher["Gesture Action Dispatcher"]
     MotionScore --> ExpressionEngine["Expressive Controls (Cutoff, Reverb, Dynamics)"]
@@ -30,7 +30,7 @@ flowchart TD
     MotionScore --> WS
     WS --> WebUI["Futuristic Web UI Studio (Web Audio Synthesizer)"]
     
-    Copilot["AI Music Copilot (Claude API / Local Engine)"] <--> WebUI
+    WebUI --> Samples["Gemini AI Sample Generation API"]
 ```
 
 ## 2. Pipeline Subsystems
@@ -52,7 +52,7 @@ flowchart TD
   6. **Hand Rotation**: Filter cutoff / Timbre sweep
   7. **Finger Spread**: Vibrato & modulation depth
   Includes temporal debounce ($N=3$ frames) and cooldown timers to prevent spurious re-triggers.
-- **`classifier.py`**: Pure NumPy-based $k$-NN classifier ($k=3$) with leave-one-out cross-validation and empirical confusion matrix generation.
+- **`classifier.py`**: Pure NumPy-based $k$-NN classifier ($k=3$) with leave-one-out cross-validation and confusion matrix generation over the supplied sample vectors.
 
 ### 2.3 Audio Synthesis & DSP (`app/audio/`)
 - **`oscillators.py`**: Phase-continuous oscillators for **Sine**, **Triangle**, **Sawtooth**, and **Square** waveforms. Phase accumulator guarantees continuous audio phase, preventing clicks and pops during rapid pitch shifts.
@@ -60,7 +60,7 @@ flowchart TD
 - **`effects.py`**: 1-pole low-pass filter, stereo panner with constant-power panning law, and feedback delay line.
 - **`synthesizer.py`**: Polyphonic voice allocator for Air Piano plus continuous portamento tracking for Gesture Theremin.
 
-### 2.4 MotionScore AI (`app/music/motion_score.py`)
+### 2.4 MotionScore (`app/music/motion_score.py`)
 Calculates real physical kinetic metrics from live tracking:
 - Velocity & Speed ($v = \Delta d / \Delta t$)
 - Acceleration ($a = \Delta v / \Delta t$)
@@ -75,9 +75,8 @@ Translates metrics into musical expression across 5 presets:
 4. *Meditation Theremin*
 5. *Experimental Sound Lab*
 
-### 2.5 AI Music Copilot (`app/ai/`)
-- Integrates with Anthropic's Claude API using structured JSON schema.
-- **Offline Deterministic Fallback**: When an API key is not supplied, automatically activates the rule-based local music theory engine that parses natural language and outputs structured instrument configs, chord progressions, and exercise sequences.
+### 2.5 AI Samples (`app/ai/gemini_client.py`, `app/ai/openai_client.py`)
+- Generates short note sequences for Air Piano and Theremin with Gemini first and OpenAI fallback for quota, rate-limit, or temporary Gemini failures.
 
 ### 2.6 Storage & Persistence (`app/storage/`)
 - SQLite database storing recordings, sessions, custom presets, calibration bounds, and labeled VisionLab gesture samples.
