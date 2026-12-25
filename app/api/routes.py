@@ -10,7 +10,6 @@ from starlette.background import BackgroundTask
 from pydantic import BaseModel
 from typing import Dict, Any, List, Optional
 import os
-import cv2
 import json
 import math
 import tempfile
